@@ -285,7 +285,7 @@
   });
 
   /* ----------------------------------
-     Contact form validation + mailto
+     Contact form validation + API send
   ---------------------------------- */
   const contactForm = $('#contactForm');
   if (contactForm) {
@@ -295,6 +295,8 @@
       message: { input: $('#message'), error: $('#message-error') }
     };
     const status = $('#formStatus');
+    const submitButton = contactForm.querySelector('button[type="submit"]');
+    const submitLabel = submitButton?.innerHTML;
     const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
     function validateField(key) {
@@ -317,7 +319,7 @@
       });
     });
 
-    contactForm.addEventListener('submit', (event) => {
+    contactForm.addEventListener('submit', async (event) => {
       event.preventDefault();
       const results = Object.keys(fields).map(validateField);
       const firstInvalid = Object.keys(fields).find((key, index) => !results[index]);
@@ -330,19 +332,62 @@
         return;
       }
 
-      const name = fields.name.input.value.trim();
-      const email = fields.email.input.value.trim();
-      const subject = $('#subject').value.trim() || 'Portfolio enquiry';
-      const message = fields.message.input.value.trim();
-      const body = `Hi Dhruv,\n\n${message}\n\n— ${name}\n${email}`;
-      const mailto = `mailto:dzdhruv14@gmail.com?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+      const payload = {
+        name: fields.name.input.value.trim(),
+        email: fields.email.input.value.trim(),
+        subject: $('#subject')?.value.trim() || 'Portfolio enquiry',
+        message: fields.message.input.value.trim(),
+        website: $('#website')?.value || ''
+      };
 
+      if (submitButton) {
+        submitButton.disabled = true;
+        submitButton.setAttribute('aria-busy', 'true');
+        submitButton.textContent = 'Sending…';
+      }
       if (status) {
-        status.textContent = 'Your note is ready. Your email app should open with everything filled in — press send there to finish.';
+        status.textContent = 'Sending your message…';
         status.classList.add('show');
       }
-      showToast('Opening your email app…');
-      window.location.href = mailto;
+
+      try {
+        const response = await fetch('/api/contact', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+        const result = await response.json().catch(() => ({}));
+        if (!response.ok || !result.success) {
+          throw new Error(result.error || 'Your message could not be sent. Please try again.');
+        }
+
+        contactForm.reset();
+        Object.values(fields).forEach(({ input }) => {
+          input.closest('.form-group').classList.remove('invalid');
+          input.setAttribute('aria-invalid', 'false');
+        });
+
+        const confirmationText = result.autoreplySent === false
+          ? 'Your message reached Dhruv, but the automatic confirmation email could not be sent. You can still expect a reply.'
+          : 'Thanks! Your message has been sent, and a confirmation email is on its way to your inbox.';
+        if (status) {
+          status.textContent = confirmationText;
+          status.classList.add('show');
+        }
+        showToast('Message sent successfully');
+      } catch (error) {
+        if (status) {
+          status.textContent = error.message || 'Something went wrong. Please try again in a moment.';
+          status.classList.add('show');
+        }
+        showToast('Message could not be sent');
+      } finally {
+        if (submitButton) {
+          submitButton.disabled = false;
+          submitButton.removeAttribute('aria-busy');
+          submitButton.innerHTML = submitLabel;
+        }
+      }
     });
   }
 
