@@ -285,17 +285,23 @@
   });
 
   /* ----------------------------------
-     Contact form validation + mailto
+     Contact form — posts to /api/contact (Cloudflare Pages Function)
+     The function only runs on Cloudflare Pages, not on a plain local
+     file server such as the preview on port 8000.
   ---------------------------------- */
   const contactForm = $('#contactForm');
   if (contactForm) {
+    const CONTACT_ENDPOINT = '/api/contact';
     const fields = {
       name: { input: $('#name_contact'), error: $('#name-error') },
       email: { input: $('#email'), error: $('#email-error') },
       message: { input: $('#message'), error: $('#message-error') }
     };
     const status = $('#formStatus');
+    const submitBtn = $('.submit-btn', contactForm);
+    const submitLabel = $('.submit-label', submitBtn);
     const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    let isSending = false;
 
     function validateField(key) {
       const field = fields[key];
@@ -309,24 +315,44 @@
       return valid;
     }
 
+    function setStatus(message, kind = '') {
+      if (!status) return;
+      status.textContent = message;
+      status.classList.toggle('show', Boolean(message));
+      status.classList.toggle('success', kind === 'success');
+      status.classList.toggle('error', kind === 'error');
+    }
+
+    function setSending(sending) {
+      isSending = sending;
+      if (submitBtn) {
+        submitBtn.disabled = sending;
+        submitBtn.classList.toggle('is-sending', sending);
+        submitBtn.setAttribute('aria-busy', String(sending));
+      }
+      if (submitLabel) submitLabel.textContent = sending ? 'Sending…' : 'Send message';
+      Object.values(fields).forEach(({ input }) => { input.disabled = sending; });
+      const subjectInput = $('#subject');
+      if (subjectInput) subjectInput.disabled = sending;
+    }
+
     Object.keys(fields).forEach((key) => {
       fields[key].input.addEventListener('blur', () => validateField(key));
       fields[key].input.addEventListener('input', () => {
         if (fields[key].input.getAttribute('aria-invalid') === 'true') validateField(key);
-        status?.classList.remove('show');
+        if (!isSending) setStatus('');
       });
     });
 
-    contactForm.addEventListener('submit', (event) => {
+    contactForm.addEventListener('submit', async (event) => {
       event.preventDefault();
+      if (isSending) return;
+
       const results = Object.keys(fields).map(validateField);
       const firstInvalid = Object.keys(fields).find((key, index) => !results[index]);
       if (firstInvalid) {
         fields[firstInvalid].input.focus();
-        if (status) {
-          status.textContent = 'A couple of details need your attention before this can send.';
-          status.classList.add('show');
-        }
+        setStatus('A couple of details need your attention before this can send.', 'error');
         return;
       }
 
@@ -334,15 +360,56 @@
       const email = fields.email.input.value.trim();
       const subject = $('#subject').value.trim() || 'Portfolio enquiry';
       const message = fields.message.input.value.trim();
-      const body = `Hi Dhruv,\n\n${message}\n\n— ${name}\n${email}`;
-      const mailto = `mailto:dzdhruv14@gmail.com?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
 
-      if (status) {
-        status.textContent = 'Your note is ready. Your email app should open with everything filled in — press send there to finish.';
-        status.classList.add('show');
+      setSending(true);
+      setStatus('Sending your message…');
+
+      try {
+        // Build the payload explicitly so disabled fields are not skipped.
+        // urlencoded keeps the same request working on both Vercel and Cloudflare Pages.
+        const payload = new URLSearchParams();
+        payload.append('name', name);
+        payload.append('email', email);
+        payload.append('subject', subject);
+        payload.append('message', message);
+        payload.append('website', '');
+
+        const response = await fetch(CONTACT_ENDPOINT, {
+          method: 'POST',
+          headers: { Accept: 'application/json' },
+          body: payload
+        });
+
+        const data = await response.json().catch(() => ({}));
+        if (!response.ok || !data.success) {
+          throw new Error(data.message || 'The contact script rejected the submission');
+        }
+
+        setStatus('Message sent! Thanks for reaching out — I’ll get back to you soon.', 'success');
+        showToast('Message sent — check your inbox soon');
+        contactForm.reset();
+        Object.values(fields).forEach(({ input }) => {
+          input.closest('.form-group').classList.remove('invalid');
+          input.removeAttribute('aria-invalid');
+        });
+      } catch (error) {
+        const fallbackBody = `Hi Dhruv,\n\n${message}\n\n— ${name}\n${email}`;
+        const fallbackMailto = `mailto:dzdhruv14@gmail.com?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(fallbackBody)}`;
+        setStatus('Couldn’t send automatically. Please email me directly at dzdhruv14@gmail.com — your message is saved in the form.', 'error');
+        showToast('Auto-send failed — email me directly');
+        // Keep the visitor's text intact so they can copy it into their email app.
+        console.warn('FormSubmit send failed:', error);
+        // Offer a one-click fallback without forcing it open.
+        if (status) {
+          const link = document.createElement('a');
+          link.href = fallbackMailto;
+          link.textContent = ' Open in email app instead';
+          link.style.fontWeight = '700';
+          status.appendChild(link);
+        }
+      } finally {
+        setSending(false);
       }
-      showToast('Opening your email app…');
-      window.location.href = mailto;
     });
   }
 
