@@ -108,8 +108,8 @@ const {
   }
 
   // Then ask the private Apps Script web app to send a fixed confirmation from Gmail.
-  let autoreplySent = false;
-  try {
+  // let autoreplySent = false;
+  // try {
     // const replyResponse = await fetch(AUTOREPLY_URL, {
     //   method: 'POST',
     //   headers: { 'Content-Type': 'application/json' },
