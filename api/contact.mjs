@@ -16,11 +16,11 @@ export default async function handler(req, res) {
     return json(res, 405, { success: false, error: 'Method not allowed.' });
   }
 
-  const { RESEND_API_KEY, CONTACT_TO_EMAIL, AUTOREPLY_URL, AUTOREPLY_SECRET } = process.env;
-  if (!RESEND_API_KEY || !CONTACT_TO_EMAIL || !AUTOREPLY_URL || !AUTOREPLY_SECRET) {
-    console.error('Contact API configuration is incomplete.');
-    return json(res, 500, { success: false, error: 'The contact form is not configured yet.' });
-  }
+  // const { RESEND_API_KEY, CONTACT_TO_EMAIL, AUTOREPLY_URL, AUTOREPLY_SECRET } = process.env;
+  // if (!RESEND_API_KEY || !CONTACT_TO_EMAIL || !AUTOREPLY_URL || !AUTOREPLY_SECRET) {
+  //   console.error('Contact API configuration is incomplete.');
+  //   return json(res, 500, { success: false, error: 'The contact form is not configured yet.' });
+  // }
 
 const required = [
   'RESEND_API_KEY',
