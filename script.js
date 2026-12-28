@@ -351,7 +351,7 @@
       }
 
       try {
-        const response = await fetch('/api/contact', {
+        const response = await fetch('/api/contact.mjs', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(payload)
