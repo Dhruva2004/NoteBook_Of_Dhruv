@@ -21,15 +21,20 @@ export default async function handler(req, res) {
     console.error('Contact API configuration is incomplete.');
     return json(res, 500, { success: false, error: 'The contact form is not configured yet.' });
   }
-const missing = [
+const required = [
   'RESEND_API_KEY',
   'CONTACT_TO_EMAIL',
   'AUTOREPLY_URL',
   'AUTOREPLY_SECRET'
-].filter(key => !process.env[key]);
+];
 
-if (missing.length) {
-  console.error('Missing environment variables:', missing);
+const missing = required.filter(
+  key => !process.env[key] || !process.env[key].trim()
+);
+
+if (missing.length > 0) {
+  console.error('Missing variables:', missing);
+
   return json(res, 500, {
     success: false,
     error: 'Contact configuration incomplete.',
