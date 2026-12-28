@@ -110,20 +110,54 @@ const {
   // Then ask the private Apps Script web app to send a fixed confirmation from Gmail.
   let autoreplySent = false;
   try {
-    const replyResponse = await fetch(AUTOREPLY_URL, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        secret: AUTOREPLY_SECRET,
-        name,
-        email
-      }),
-      redirect: 'follow'
-    });
-    if (replyResponse.ok) {
-      const replyResult = await replyResponse.json().catch(() => null);
-      autoreplySent = Boolean(replyResult && replyResult.success);
-    }
+    // const replyResponse = await fetch(AUTOREPLY_URL, {
+    //   method: 'POST',
+    //   headers: { 'Content-Type': 'application/json' },
+    //   body: JSON.stringify({
+    //     secret: AUTOREPLY_SECRET,
+    //     name,
+    //     email
+    //   }),
+    //   redirect: 'follow'
+    // });
+    // if (replyResponse.ok) {
+    //   const replyResult = await replyResponse.json().catch(() => null);
+    //   autoreplySent = Boolean(replyResult && replyResult.success);
+    // 
+  
+let autoreplySent = false;
+
+try {
+  const replyResponse = await fetch(AUTOREPLY_URL, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json'
+    },
+    body: JSON.stringify({
+      secret: AUTOREPLY_SECRET,
+      name,
+      email
+    }),
+    redirect: 'follow'
+  });
+
+  const responseText = await replyResponse.text();
+
+  console.log('Apps Script HTTP status:', replyResponse.status);
+  console.log('Apps Script response:', responseText);
+
+  try {
+    const replyResult = JSON.parse(responseText);
+    autoreplySent = replyResponse.ok && replyResult.success === true;
+  } catch (error) {
+    console.error('Apps Script returned non-JSON response.');
+  }
+
+} catch (error) {
+  console.error('Automatic confirmation request failed:', error.message);
+}
+
+  }
   } catch (error) {
     console.error('Automatic confirmation request failed:', error.message);
   }
