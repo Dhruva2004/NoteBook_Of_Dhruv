@@ -200,19 +200,30 @@ export default async function handler(req, res) {
       responseText
     );
 
-    try {
-      const replyResult = JSON.parse(responseText);
+    // try {
+    //   const replyResult = JSON.parse(responseText);
 
-      autoreplySent =
-        replyResponse.ok &&
-        replyResult.success === true;
+    //   autoreplySent =
+    //     replyResponse.ok &&
+    //     replyResult.success === true;
 
-    } catch (parseError) {
-      console.error(
-        'Apps Script returned non-JSON response.'
-      );
-    }
+    // } catch (parseError) {
+    //   console.error(
+    //     'Apps Script returned non-JSON response.'
+    //   );
+    // }
 
+    if (replyResponse.ok) {
+  try {
+    const replyResult = JSON.parse(responseText);
+
+    autoreplySent = replyResult.success === true;
+
+  } catch (parseError) {
+    // Support the original Apps Script plain-text response.
+    autoreplySent = responseText.trim() === 'ok';
+  }
+}
   } catch (error) {
     console.error(
       'Automatic confirmation request failed:',
